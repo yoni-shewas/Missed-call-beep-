@@ -247,7 +247,7 @@ fun PermissionsRoute(
 
         Spacer(Modifier.height(14.dp))
         PingBackInfoBanner(
-            text = "PingBack never requests READ_CALL_LOG, READ_SMS, RECEIVE_SMS, READ_CONTACTS, QUERY_ALL_PACKAGES, or Accessibility permissions.",
+            text = "PingBack never asks for call history, texts, contacts, your full app list, or accessibility access.",
             icon = Icons.Outlined.Lock,
         )
         Spacer(Modifier.height(20.dp))
@@ -289,9 +289,9 @@ fun BatteryReliabilityRoute(
             PingBackListRow(
                 title = "Background status",
                 subtitle = if (perms.backgroundRestricted) {
-                    "Android currently restricts background execution for PingBack."
+                    "Your phone is limiting PingBack in the background, so reminders may be delayed."
                 } else {
-                    "Normal background scheduling is allowed."
+                    "Reminders can run normally in the background."
                 },
                 leadingIcon = Icons.Outlined.BatteryStd,
                 trailingText = if (perms.backgroundRestricted) "Restricted" else "Ready",
@@ -300,9 +300,9 @@ fun BatteryReliabilityRoute(
             PingBackListRow(
                 title = "Battery optimization",
                 subtitle = if (perms.ignoringBatteryOptimizations) {
-                    "Unrestricted battery profile selected by you."
+                    "Unrestricted battery mode selected by you."
                 } else {
-                    "Standard Android Doze and battery rules apply. Inexact alarms may shift slightly."
+                    "Battery saver may delay reminders by a minute or two to save power."
                 },
                 leadingIcon = Icons.Outlined.Schedule,
                 trailingText = if (perms.ignoringBatteryOptimizations) "Unrestricted" else "Optimized",
@@ -311,7 +311,7 @@ fun BatteryReliabilityRoute(
 
         Spacer(Modifier.height(14.dp))
         PingBackInfoBanner(
-            text = "PingBack uses inexact one-shot alarms and avoids permanent foreground services to respect battery life. You can adjust battery preferences voluntarily in Android Settings.",
+            text = "PingBack keeps battery use low instead of running nonstop in the background. You can adjust battery settings anytime in Android.",
             icon = Icons.Outlined.Lock,
         )
 
@@ -393,7 +393,7 @@ fun ReminderDefaultsRoute(
         PingBackCard {
             PingBackListRow(
                 title = "Default repeat interval",
-                subtitle = "While notification stays unattended",
+                subtitle = "Until you check the alert",
                 leadingIcon = Icons.Outlined.Schedule,
                 trailingText = "Every ${prefs.defaultRepeatIntervalMinutes} min",
                 showChevron = true,
@@ -431,7 +431,7 @@ fun ReminderDefaultsRoute(
             PingBackDivider()
             PingBackListRow(
                 title = "Vibration",
-                subtitle = "Follows Android sound & DND settings",
+                subtitle = "Follows your phone's sound and Do Not Disturb",
                 trailingContent = {
                     PingBackSwitch(
                         checked = prefs.defaultVibrationEnabled,
@@ -626,22 +626,22 @@ fun PrivacyRoute(
         Spacer(Modifier.height(10.dp))
         PingBackCard {
             PingBackListRow(
-                title = "Metadata only",
-                subtitle = "App package names, display labels, coarse category, timestamps, reminder counts, and SHA-256 hashed notification keys.",
+                title = "Only basic details",
+                subtitle = "App names, alert type (like a call or message), times, reminder counts, and a private scrambled tag to track each alert.",
                 leadingIcon = Icons.Outlined.Shield,
                 subtitleMaxLines = Int.MAX_VALUE,
             )
             PingBackDivider()
             PingBackListRow(
-                title = "Never collected or stored",
-                subtitle = "Message bodies, notification titles, conversation content, phone numbers, contacts, call logs, or SMS content.",
+                title = "Never saved or read",
+                subtitle = "Message text, sender names, chat contents, phone numbers, contacts, call history, or texts.",
                 leadingIcon = Icons.Outlined.Lock,
                 subtitleMaxLines = Int.MAX_VALUE,
             )
         }
 
         Spacer(Modifier.height(20.dp))
-        PingBackSectionHeader(title = "Local database")
+        PingBackSectionHeader(title = "Saved on your phone")
         Spacer(Modifier.height(10.dp))
         PingBackCard {
             PingBackListRow(
@@ -789,12 +789,11 @@ fun PrivacyRoute(
             title = { Text("Privacy Policy (Draft)") },
             text = {
                 Text(
-                    "PingBack processes notification metadata solely on your device to deliver local repeat reminders for apps you choose. " +
-                        "PingBack never stores, transmits, or sells notification titles, message text, phone numbers, or contacts. " +
-                        "Revoke Notification Access anytime in Android Settings or delete local records from this screen.\n\n" +
-                        "Advertising & Consent: Free users may see a banner ad supplied by Google AdMob after consent evaluation via Google UMP SDK. " +
-                        "Ad SDKs may collect standard device/advertising identifiers according to Google's privacy policies and your consent choice. " +
-                        "Upgrading to PingBack Pro disables ads. The full publish-ready draft is included in docs/PRIVACY_POLICY_DRAFT.md.",
+                    "PingBack only checks basic alert details on your phone to send repeat reminders for apps you choose. " +
+                        "It never saves, uploads, or sells message text, sender names, phone numbers, or contacts. " +
+                        "You can turn off Notification Access anytime in Android Settings or clear everything from this screen.\n\n" +
+                        "Ads & privacy choices: The free version may show a small Google AdMob banner after asking for your consent where required. " +
+                        "Upgrading to PingBack Pro removes ads. The full draft policy is included in docs/PRIVACY_POLICY_DRAFT.md.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             },

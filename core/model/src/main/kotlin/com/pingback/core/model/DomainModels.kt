@@ -16,9 +16,9 @@ enum class StopCondition(val label: String, val subtitle: String) {
 }
 
 enum class ReminderPriority(val label: String, val description: String) {
-    LOW("Low", "Quiet reminder without heads-up pop-in"),
-    NORMAL("Normal", "Standard Android reminder alert"),
-    HIGH("High", "Prominent alert when allowed by DND"),
+    LOW("Low", "Quiet reminder without popping up"),
+    NORMAL("Normal", "Standard phone reminder alert"),
+    HIGH("High", "Stronger alert when Do Not Disturb allows"),
 }
 
 enum class ThemeMode(val label: String, val subtitle: String) {
@@ -35,27 +35,27 @@ enum class BackgroundPatternStyle(
 ) {
     HARMONIC(
         id = "harmonic",
-        label = "Harmonic waves",
-        subtitle = "Damped sine arcs and resonance rings",
-        mathCaption = "rₙ = r₀ · φⁿ · e⁻ᵅˣ sin(ωx)",
+        label = "Ripple waves",
+        subtitle = "Soft echo rings and gentle waves",
+        mathCaption = "Golden-ratio ripples",
     ),
     LISSAJOUS(
         id = "lissajous",
-        label = "Lissajous curves",
-        subtitle = "Layered parametric interference ribbons",
-        mathCaption = "(sin(3t + δ), sin(4t))",
+        label = "Woven loops",
+        subtitle = "Flowing silk loops and balance curves",
+        mathCaption = "Harmonic loop art",
     ),
     FIBONACCI(
         id = "fibonacci",
-        label = "Golden spiral",
-        subtitle = "Phyllotaxis constellation & golden arcs",
-        mathCaption = "θ = n · 137.508°  ·  r = c√n",
+        label = "Spiral bloom",
+        subtitle = "Nature-inspired dot spiral and arcs",
+        mathCaption = "Fibonacci spiral",
     ),
     MINIMAL(
         id = "minimal",
-        label = "Minimal solid",
-        subtitle = "Pure canvas with zero background texture",
-        mathCaption = "Flat surface",
+        label = "Clean solid",
+        subtitle = "Plain color with no pattern",
+        mathCaption = "Plain canvas",
     ),
     ;
 
@@ -131,7 +131,7 @@ enum class SoundProfile(
     VIBRATION_ONLY(
         id = "vibration_only",
         displayName = "Vibration only",
-        description = "Haptic pulse, no audio",
+        description = "Gentle buzz, no sound",
         durationSec = 0.8f,
         hasAudio = false,
         hasVibration = true,

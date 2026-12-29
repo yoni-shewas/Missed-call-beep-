@@ -189,7 +189,7 @@ class AndroidReminderNotifier @Inject constructor(
         }
 
         val body = buildString {
-            append("Unattended notification")
+            append("Still waiting for you")
             if (reminder.remindersSent > 1) {
                 append(" · Reminder ${reminder.remindersSent}")
             }

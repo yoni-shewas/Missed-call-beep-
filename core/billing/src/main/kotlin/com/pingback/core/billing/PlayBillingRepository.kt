@@ -298,15 +298,15 @@ class PlayBillingRepository @Inject constructor(
 
     private fun mapBillingError(code: Int): String = when (code) {
         BillingClient.BillingResponseCode.BILLING_UNAVAILABLE ->
-            "Google Play Billing is unavailable on this device."
+            "Purchases aren't available on this device right now."
         BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
         BillingClient.BillingResponseCode.NETWORK_ERROR,
-        -> "Unable to reach Google Play right now. Core reminders remain fully available offline."
+        -> "Couldn't reach Google Play right now. Your reminders still work offline."
         BillingClient.BillingResponseCode.ITEM_UNAVAILABLE ->
-            "PingBack Pro is not currently published in this Google Play track."
+            "PingBack Pro isn't available in Google Play yet."
         BillingClient.BillingResponseCode.ERROR ->
-            "Google Play returned an error. Please try again later."
-        else -> "Purchase unavailable right now (code $code)."
+            "Google Play had a problem. Please try again later."
+        else -> "Purchase isn't available right now."
     }
 
     private companion object {

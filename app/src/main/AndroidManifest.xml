@@ -38,6 +38,7 @@
             android:name="com.google.android.gms.ads.MobileAdsInitProvider"
             android:authorities="${applicationId}.mobileadsinitprovider"
             android:exported="false"
+            tools:ignore="MissingClass"
             tools:node="remove" />
 
         <!-- Disable default WorkManager initializer because PingBackApplication provides HiltWorkerFactory. -->

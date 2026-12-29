@@ -320,7 +320,7 @@ fun AppRulesRoute(
             PingBackCard {
                 PingBackListRow(
                     title = "Repeat interval",
-                    subtitle = "While unattended",
+                    subtitle = "Until you check it",
                     leadingIcon = Icons.Outlined.Schedule,
                     useBareLeadingIcon = true,
                     trailingText = "Every ${state.draftRule.repeatIntervalMinutes} min",
@@ -439,7 +439,7 @@ fun AppRulesRoute(
             val summaryText = when {
                 !state.isMonitored -> "Monitoring is off for ${state.appLabel.ifBlank { "this app" }}. Turn it on above to receive reminders."
                 state.isPaused -> "Paused for ${state.appLabel.ifBlank { "this app" }}. Rule stays saved until resumed."
-                else -> "Reminds ${state.appLabel.ifBlank { "this app" }} every ${rule.repeatIntervalMinutes} min, $limitSummary, using ${rule.soundProfile.displayName} · snoozes ${rule.snoozeDurationMinutes} min. Android DND still applies."
+                else -> "Reminds ${state.appLabel.ifBlank { "this app" }} every ${rule.repeatIntervalMinutes} min, $limitSummary, using ${rule.soundProfile.displayName} · snoozes ${rule.snoozeDurationMinutes} min. Do Not Disturb still applies."
             }
             PingBackInfoBanner(
                 text = summaryText,

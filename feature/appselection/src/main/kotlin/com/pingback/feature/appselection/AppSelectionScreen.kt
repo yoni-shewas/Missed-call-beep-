@@ -414,7 +414,7 @@ fun AppSelectionScreen(
             }
             Spacer(Modifier.height(14.dp))
             PingBackInfoBanner(
-                text = "PingBack does not request QUERY_ALL_PACKAGES, call logs, SMS, or contacts.",
+                text = "PingBack never asks for your full app list, call history, texts, or contacts.",
             )
         }
 

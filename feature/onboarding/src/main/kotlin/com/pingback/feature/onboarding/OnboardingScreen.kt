@@ -384,7 +384,7 @@ private fun WelcomeStep() {
 
     Spacer(Modifier.height(14.dp))
     PingBackInfoBanner(
-        text = "No READ_CALL_LOG, READ_SMS, contacts, or accessibility permissions are requested.",
+        text = "Never asks for call history, texts, contacts, or accessibility access.",
         icon = Icons.Outlined.Lock,
     )
 }
@@ -417,8 +417,8 @@ private fun DisclosureStep(
         )
         PingBackDivider()
         PingBackListRow(
-            title = "Minimal metadata processed",
-            subtitle = "App package name, app label, notification category (when provided), timestamps, and a hashed notification identifier.",
+            title = "Only basic alert details",
+            subtitle = "Which app sent it, the alert type (like a missed call or message), the time it arrived, and a private scrambled code to prevent repeats.",
             leadingIcon = Icons.Outlined.Shield,
             subtitleMaxLines = Int.MAX_VALUE,
         )
@@ -480,7 +480,7 @@ private fun DisclosureStep(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "I understand that PingBack processes notification metadata locally and I want to open Android Notification Access settings.",
+                    text = "I understand that PingBack only checks basic alert details on my phone, and I want to open Android Notification Access settings.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -525,7 +525,7 @@ private fun AlertsPermissionStep(
 
     Spacer(Modifier.height(14.dp))
     PingBackInfoBanner(
-        text = "PingBack uses inexact one-shot alarms and never runs a permanent foreground service. You can change sounds, quiet hours, or an optional floating icon anytime.",
+        text = "PingBack saves battery by letting Android group reminders instead of running nonstop in the background. You can customize sounds, quiet hours, or an optional floating bubble anytime.",
         icon = Icons.Outlined.Lock,
     )
 }

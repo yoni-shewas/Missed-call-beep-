@@ -349,7 +349,7 @@ fun SettingsRoute(
             )
             PingBackDivider()
             PingBackListRow(
-                title = "Canvas pattern",
+                title = "Background pattern",
                 subtitle = state.patternStyle.mathCaption,
                 leadingIcon = Icons.Outlined.AutoAwesome,
                 useBareLeadingIcon = true,
@@ -460,13 +460,13 @@ fun SettingsRoute(
                     .padding(bottom = 28.dp),
             ) {
                 Text(
-                    text = "Mathematical canvas",
+                    text = "Background pattern",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Subtle procedural geometry rendered behind screens.",
+                    text = "Pick a subtle artistic texture for your screens.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

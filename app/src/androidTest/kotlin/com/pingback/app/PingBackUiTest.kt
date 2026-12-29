@@ -183,7 +183,7 @@ class PingBackUiTest {
         }
         composeRule.onNodeWithText("Continue to Android settings").assertIsNotEnabled()
         composeRule.onNodeWithText(
-            "I understand that PingBack processes notification metadata locally and I want to open Android Notification Access settings.",
+            "I understand that PingBack only checks basic alert details on my phone, and I want to open Android Notification Access settings.",
         ).performClick()
         composeRule.onNodeWithText("Continue to Android settings").assertIsEnabled().performClick()
         assertTrue(settingsOpened)

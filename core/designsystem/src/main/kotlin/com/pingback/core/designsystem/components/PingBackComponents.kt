@@ -55,10 +55,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -605,19 +608,91 @@ fun PingBackBrandMark(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
 ) {
+    val isDark = PingBackTheme.colors.isDark
+    val borderColor = if (isDark) Color(0x4D8094FF) else Color.Transparent
+    val shape = RoundedCornerShape(size * 0.28f)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.primary),
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = if (isDark) {
+                        listOf(Color(0xFF536CEB), Color(0xFF394AAB), Color(0xFF273482))
+                    } else {
+                        listOf(Color(0xFF536CEB), Color(0xFF3D50B2), Color(0xFF283585))
+                    },
+                ),
+            )
+            .then(
+                if (isDark) Modifier.border(0.75.dp, borderColor, shape) else Modifier,
+            )
+            .semantics { contentDescription = "PingBack logo" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = PingBackIcons.PulseWave,
-            contentDescription = "PingBack logo",
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(size * 0.62f),
-        )
+        ComposeCanvas(modifier = Modifier.size(size)) {
+            val s = this.size.minDimension / 108f
+
+            // Faint golden-ratio echo ring etched into the badge
+            drawCircle(
+                color = Color.White.copy(alpha = 0.14f),
+                radius = 40f * s,
+                center = Offset(54f * s, 54f * s),
+                style = Stroke(width = 1.6f * s),
+            )
+
+            // Outer sonar echo wave arc
+            drawArc(
+                color = Color(0xFFDCE4FF).copy(alpha = 0.92f),
+                startAngle = -52f,
+                sweepAngle = 76f,
+                useCenter = false,
+                topLeft = Offset(28f * s, 20.5f * s),
+                size = Size(53f * s, 53f * s),
+                style = Stroke(width = 6.2f * s, cap = StrokeCap.Round),
+            )
+
+            // Crisp rounded PingBack 'P' monogram (scaled boldly for small sizes)
+            val pPath = Path().apply {
+                moveTo(31f * s, 81f * s)
+                lineTo(31f * s, 28f * s)
+                lineTo(46f * s, 28f * s)
+                arcTo(
+                    rect = androidx.compose.ui.geometry.Rect(
+                        left = 26f * s,
+                        top = 28f * s,
+                        right = 66f * s,
+                        bottom = 66f * s,
+                    ),
+                    startAngleDegrees = -90f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false,
+                )
+                lineTo(31f * s, 66f * s)
+            }
+            drawPath(
+                path = pPath,
+                color = Color.White,
+                style = Stroke(
+                    width = 11.0f * s,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+
+            // Warm honey-gold beacon dot inside the P counter (the returning ping spark)
+            val beaconCenter = Offset(48.5f * s, 47f * s)
+            drawCircle(
+                color = Color(0x45FFD166),
+                radius = 10.5f * s,
+                center = beaconCenter,
+            )
+            drawCircle(
+                color = Color(0xFFFFD166),
+                radius = 7.4f * s,
+                center = beaconCenter,
+            )
+        }
     }
 }
 
