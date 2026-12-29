@@ -453,7 +453,7 @@ fun QuietHoursRoute(
 
             Spacer(Modifier.height(14.dp))
             PingBackInfoBanner(
-                text = "Pending reminders resume after quiet hours if the original notification is still unattended.",
+                text = "Pending reminders pick back up after quiet hours if the alert is still waiting for you.",
                 icon = Icons.Outlined.NotificationsNone,
             )
 
