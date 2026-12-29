@@ -37,9 +37,18 @@ import kotlinx.coroutines.launch
 object ReminderNotificationConstants {
     const val ACTION_SNOOZE = "com.pingback.action.SNOOZE_REMINDER"
     const val ACTION_DISMISS = "com.pingback.action.DISMISS_REMINDER"
+    const val ACTION_SHOW_FULLSCREEN = "com.pingback.action.SHOW_FULLSCREEN_ALERT"
     const val EXTRA_REMINDER_ID = "extra_reminder_id"
+    const val EXTRA_APP_LABEL = "extra_app_label"
+    const val EXTRA_REMINDERS_SENT = "extra_reminders_sent"
+    const val EXTRA_RECEIVED_AT_MS = "extra_received_at_ms"
+    const val EXTRA_SOUND_PROFILE_ID = "extra_sound_profile_id"
+    const val EXTRA_VIBRATION_ENABLED = "extra_vibration_enabled"
+    const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
+    const val EXTRA_IS_TEST_ALERT = "extra_is_test_alert"
     const val EXTRA_OPEN_ACTIVITY_TAB = "extra_open_activity_tab"
     const val GROUP_KEY = "com.pingback.group.REMINDERS"
+    const val TEST_REMINDER_ID = "pingback_test_preview"
 
     fun rawResForProfile(profile: SoundProfile): Int? = when (profile) {
         SoundProfile.CLASSIC_BEEP -> R.raw.classic_beep
@@ -64,6 +73,11 @@ object ReminderNotificationConstants {
             else -> ""
         }
         return "pingback_${profile.id}_${vibSuffix}${prioSuffix}_v1"
+    }
+
+    fun alarmChannelId(profile: SoundProfile, vibrationEnabled: Boolean): String {
+        val vibSuffix = if (vibrationEnabled && profile.hasVibration) "vib" else "novib"
+        return "pingback_alarm_${profile.id}_${vibSuffix}_v1"
     }
 
     fun notificationId(reminderId: String): Int =
@@ -132,6 +146,30 @@ class AndroidReminderNotifier @Inject constructor(
                     nm.createNotificationChannel(channel)
                 }
             }
+            // High-importance alarm-style channels (used only when user enables alarm/full-screen mode).
+            val alarmAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            variants.forEach { vib ->
+                val alarmId = ReminderNotificationConstants.alarmChannelId(profile, vib)
+                if (nm.getNotificationChannel(alarmId) != null) return@forEach
+                val vibLabel = if (vib) "with vibration" else "without vibration"
+                val channel = NotificationChannel(
+                    alarmId,
+                    "Alarm style · ${profile.displayName} ($vibLabel)",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = "Full-screen alarm-style PingBack reminders using ${profile.displayName}."
+                    enableVibration(vib)
+                    if (vib) vibrationPattern = longArrayOf(0, 260, 140, 260, 140, 260)
+                    val uri = ReminderNotificationConstants.soundUri(context, profile)
+                    setSound(uri, if (uri != null) alarmAttrs else null)
+                    setBypassDnd(false)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                }
+                nm.createNotificationChannel(channel)
+            }
         }
     }
 
@@ -139,9 +177,14 @@ class AndroidReminderNotifier @Inject constructor(
         reminder: ActiveReminder,
         rule: AppRule,
         soundProfile: SoundProfile,
+        alarmStyle: Boolean,
     ) {
         ensureChannels()
-        val channelId = ReminderNotificationConstants.channelId(soundProfile, rule.vibrationEnabled, rule.priority)
+        val channelId = if (alarmStyle) {
+            ReminderNotificationConstants.alarmChannelId(soundProfile, rule.vibrationEnabled)
+        } else {
+            ReminderNotificationConstants.channelId(soundProfile, rule.vibrationEnabled, rule.priority)
+        }
         val notifId = ReminderNotificationConstants.notificationId(reminder.id)
 
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
@@ -156,6 +199,30 @@ class AndroidReminderNotifier @Inject constructor(
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+        }
+
+        val fullScreenPending = if (alarmStyle) {
+            val fsIntent = Intent(ReminderNotificationConstants.ACTION_SHOW_FULLSCREEN).apply {
+                setPackage(context.packageName)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                data = Uri.parse("pingback://alert/${Uri.encode(reminder.id)}")
+                putExtra(ReminderNotificationConstants.EXTRA_REMINDER_ID, reminder.id)
+                putExtra(ReminderNotificationConstants.EXTRA_APP_LABEL, reminder.appLabel)
+                putExtra(ReminderNotificationConstants.EXTRA_REMINDERS_SENT, reminder.remindersSent)
+                putExtra(ReminderNotificationConstants.EXTRA_RECEIVED_AT_MS, reminder.receivedAtMs)
+                putExtra(ReminderNotificationConstants.EXTRA_SOUND_PROFILE_ID, soundProfile.id)
+                putExtra(ReminderNotificationConstants.EXTRA_VIBRATION_ENABLED, rule.vibrationEnabled)
+                putExtra(ReminderNotificationConstants.EXTRA_SNOOZE_MINUTES, rule.snoozeDurationMinutes)
+                putExtra(ReminderNotificationConstants.EXTRA_IS_TEST_ALERT, false)
+            }
+            PendingIntent.getActivity(
+                context,
+                notifId + 3,
+                fsIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            null
         }
 
         val snoozeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
@@ -182,10 +249,11 @@ class AndroidReminderNotifier @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val priority = when (rule.priority) {
-            ReminderPriority.LOW -> NotificationCompat.PRIORITY_LOW
-            ReminderPriority.NORMAL -> NotificationCompat.PRIORITY_DEFAULT
-            ReminderPriority.HIGH -> NotificationCompat.PRIORITY_HIGH
+        val priority = when {
+            alarmStyle -> NotificationCompat.PRIORITY_MAX
+            rule.priority == ReminderPriority.LOW -> NotificationCompat.PRIORITY_LOW
+            rule.priority == ReminderPriority.HIGH -> NotificationCompat.PRIORITY_HIGH
+            else -> NotificationCompat.PRIORITY_DEFAULT
         }
 
         val body = buildString {
@@ -200,13 +268,18 @@ class AndroidReminderNotifier @Inject constructor(
             .setContentTitle("${reminder.appLabel} reminder")
             .setContentText(body)
             .setGroup(ReminderNotificationConstants.GROUP_KEY)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(if (alarmStyle) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(priority)
             .setAutoCancel(false)
             .setOnlyAlertOnce(false)
             .apply {
-                if (contentIntent != null) setContentIntent(contentIntent)
+                if (fullScreenPending != null) {
+                    setFullScreenIntent(fullScreenPending, true)
+                    setContentIntent(fullScreenPending)
+                } else if (contentIntent != null) {
+                    setContentIntent(contentIntent)
+                }
                 if (!rule.vibrationEnabled || !soundProfile.hasVibration) {
                     setVibrate(null)
                 }
@@ -218,7 +291,78 @@ class AndroidReminderNotifier @Inject constructor(
         try {
             NotificationManagerCompat.from(context).notify(notifId, notification)
         } catch (_: SecurityException) {
-            // POST_NOTIFICATIONS not granted; caller handles permission state in UI.
+            // Notifications permission not granted; caller surfaces state in UI.
+        }
+    }
+
+    override fun postTestAlert(
+        soundProfile: SoundProfile,
+        vibrationEnabled: Boolean,
+        alarmStyle: Boolean,
+    ) {
+        ensureChannels()
+        val channelId = if (alarmStyle) {
+            ReminderNotificationConstants.alarmChannelId(soundProfile, vibrationEnabled)
+        } else {
+            ReminderNotificationConstants.channelId(soundProfile, vibrationEnabled, ReminderPriority.HIGH)
+        }
+        val testId = ReminderNotificationConstants.TEST_REMINDER_ID
+        val notifId = ReminderNotificationConstants.notificationId(testId)
+
+        val fsIntent = Intent(ReminderNotificationConstants.ACTION_SHOW_FULLSCREEN).apply {
+            setPackage(context.packageName)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            data = Uri.parse("pingback://alert/$testId")
+            putExtra(ReminderNotificationConstants.EXTRA_REMINDER_ID, testId)
+            putExtra(ReminderNotificationConstants.EXTRA_APP_LABEL, "PingBack test alert")
+            putExtra(ReminderNotificationConstants.EXTRA_REMINDERS_SENT, 1)
+            putExtra(ReminderNotificationConstants.EXTRA_RECEIVED_AT_MS, System.currentTimeMillis())
+            putExtra(ReminderNotificationConstants.EXTRA_SOUND_PROFILE_ID, soundProfile.id)
+            putExtra(ReminderNotificationConstants.EXTRA_VIBRATION_ENABLED, vibrationEnabled)
+            putExtra(ReminderNotificationConstants.EXTRA_SNOOZE_MINUTES, 5)
+            putExtra(ReminderNotificationConstants.EXTRA_IS_TEST_ALERT, true)
+        }
+        val fsPending = PendingIntent.getActivity(
+            context,
+            notifId + 3,
+            fsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val dismissIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+            action = ReminderNotificationConstants.ACTION_DISMISS
+            data = Uri.parse("pingback://reminder/$testId/dismiss")
+            putExtra(ReminderNotificationConstants.EXTRA_REMINDER_ID, testId)
+        }
+        val dismissPending = PendingIntent.getBroadcast(
+            context,
+            notifId + 2,
+            dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_stat_pingback)
+            .setContentTitle("PingBack test reminder")
+            .setContentText(if (alarmStyle) "Alarm-style alert is working!" else "Notifications are working!")
+            .setCategory(if (alarmStyle) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(if (alarmStyle) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .apply {
+                if (alarmStyle) {
+                    setFullScreenIntent(fsPending, true)
+                    setContentIntent(fsPending)
+                } else {
+                    setContentIntent(fsPending)
+                }
+            }
+            .addAction(0, "Dismiss", dismissPending)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+        } catch (_: SecurityException) {
+            // Notifications permission not granted.
         }
     }
 
@@ -240,6 +384,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val reminderId = intent.getStringExtra(ReminderNotificationConstants.EXTRA_REMINDER_ID)
             ?: return
         val action = intent.action ?: return
+        if (reminderId == ReminderNotificationConstants.TEST_REMINDER_ID) {
+            NotificationManagerCompat.from(context)
+                .cancel(ReminderNotificationConstants.notificationId(reminderId))
+            return
+        }
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {

@@ -171,9 +171,27 @@ class ReminderEngineImpl @Inject constructor(
     }
 
     override suspend fun onAlarmFired(reminderId: String) = mutex.withLock {
+        onAlarmFiredLocked(reminderId)
+    }
+
+    override suspend fun checkOverdueReminders() = mutex.withLock {
+        val now = nowProvider()
+        val activeList = repository.getActiveRemindersSnapshot()
+        for (reminder in activeList) {
+            val dueAt = reminder.nextReminderAtMs ?: continue
+            if (dueAt <= now &&
+                reminder.status != ActiveReminderStatus.PAUSED &&
+                reminder.status != ActiveReminderStatus.MAX_REACHED
+            ) {
+                onAlarmFiredLocked(reminder.id)
+            }
+        }
+    }
+
+    private suspend fun onAlarmFiredLocked(reminderId: String) {
         val existing = repository.getActiveReminder(reminderId) ?: run {
             scheduler.cancelReminder(reminderId)
-            return@withLock
+            return
         }
 
         val trackedApp = repository.getTrackedApp(existing.packageName)
@@ -181,7 +199,7 @@ class ReminderEngineImpl @Inject constructor(
             scheduler.cancelReminder(existing.id)
             notifier.cancelReminderNotification(existing.id)
             repository.deleteActiveReminder(existing.id)
-            return@withLock
+            return
         }
 
         val now = nowProvider()
@@ -196,7 +214,7 @@ class ReminderEngineImpl @Inject constructor(
                     lastUpdatedAtMs = now,
                 ),
             )
-            return@withLock
+            return
         }
 
         val quietSchedules = repository.getQuietHoursSnapshot()
@@ -216,12 +234,12 @@ class ReminderEngineImpl @Inject constructor(
                 ),
             )
             scheduler.scheduleReminder(existing.id, endMs)
-            return@withLock
+            return
         }
 
         if (rule.maxAttempts > 0 && existing.remindersSent >= rule.maxAttempts) {
             handleMaxReached(existing, rule.stopCondition, now)
-            return@withLock
+            return
         }
 
         val newCount = existing.remindersSent + 1
@@ -238,8 +256,11 @@ class ReminderEngineImpl @Inject constructor(
         } else {
             rule.soundProfile
         }
+        val globalAlarm = shellPrefs.alarmStyleEnabled.first()
+        val appAlarmPackages = shellPrefs.alarmStylePackages.first()
+        val useAlarmStyle = globalAlarm || existing.packageName in appAlarmPackages
 
-        notifier.postReminder(delivered, rule, effectiveSound)
+        notifier.postReminder(delivered, rule, effectiveSound, alarmStyle = useAlarmStyle)
         repository.appendHistory(
             HistoryEntry(
                 reminderId = delivered.id,
@@ -255,7 +276,7 @@ class ReminderEngineImpl @Inject constructor(
 
         if (ReminderPolicyEvaluator.shouldStopAfterDelivery(newCount, rule)) {
             handleMaxReached(delivered, rule.stopCondition, now)
-            return@withLock
+            return
         }
 
         val nextDecision = ReminderPolicyEvaluator.computeNextSchedule(
@@ -427,6 +448,16 @@ class ReminderEngineImpl @Inject constructor(
             }
 
             val rule = prefs.toEffectiveRule(trackedApp.rule, reminder.packageName)
+            val existingDue = reminder.nextReminderAtMs
+            if (existingDue != null && existingDue <= now &&
+                reminder.status != ActiveReminderStatus.PAUSED &&
+                reminder.status != ActiveReminderStatus.MAX_REACHED
+            ) {
+                // Fire overdue reminders right away instead of pushing them forward a full interval.
+                onAlarmFiredLocked(reminder.id)
+                continue
+            }
+
             val existingSnooze = reminder.snoozedUntilMs
             if (existingSnooze != null && existingSnooze > now) {
                 val quietEnd = QuietHoursCalculator.activeWindowEnd(

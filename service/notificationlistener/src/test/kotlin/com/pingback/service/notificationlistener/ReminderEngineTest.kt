@@ -94,12 +94,18 @@ class ReminderEngineTest {
         override val lastOverlayDismissBatchAtMs = MutableStateFlow(0L)
         override val backgroundPatternStyle = MutableStateFlow(com.pingback.core.model.BackgroundPatternStyle.HARMONIC)
         override val patternIntensity = MutableStateFlow(com.pingback.core.model.PatternIntensity.BALANCED)
+        override val alarmStyleEnabled = MutableStateFlow(false)
+        override val alarmStylePackages = MutableStateFlow<Set<String>>(emptySet())
         override suspend fun setOnboardingCompleted(completed: Boolean) {}
         override suspend fun setDisclosureAccepted(accepted: Boolean) {}
         override suspend fun setCachedProVerified(verified: Boolean) { cachedProVerified.value = verified }
         override suspend fun setLastOverlayDismissBatchAtMs(timestampMs: Long) {}
         override suspend fun setBackgroundPatternStyle(style: com.pingback.core.model.BackgroundPatternStyle) { backgroundPatternStyle.value = style }
         override suspend fun setPatternIntensity(intensity: com.pingback.core.model.PatternIntensity) { patternIntensity.value = intensity }
+        override suspend fun setAlarmStyleEnabled(enabled: Boolean) { alarmStyleEnabled.value = enabled }
+        override suspend fun setAppAlarmStyle(packageName: String, enabled: Boolean) {
+            alarmStylePackages.value = if (enabled) alarmStylePackages.value + packageName else alarmStylePackages.value - packageName
+        }
         override suspend fun clearAllShellPrefs() {}
     }
 
@@ -115,11 +121,18 @@ class ReminderEngineTest {
     private class FakeNotifier : ReminderNotifier {
         val posted = mutableListOf<String>()
         val postedSounds = mutableListOf<SoundProfile>()
+        val postedAlarmFlags = mutableListOf<Boolean>()
         val canceled = mutableListOf<String>()
         override fun ensureChannels() {}
-        override fun postReminder(reminder: ActiveReminder, rule: AppRule, soundProfile: SoundProfile) {
+        override fun postReminder(
+            reminder: ActiveReminder,
+            rule: AppRule,
+            soundProfile: SoundProfile,
+            alarmStyle: Boolean,
+        ) {
             posted += reminder.id
             postedSounds += soundProfile
+            postedAlarmFlags += alarmStyle
         }
         override fun cancelReminderNotification(reminderId: String) { canceled += reminderId }
         override fun cancelAllReminderNotifications() {}
@@ -395,5 +408,25 @@ class ReminderEngineTest {
         val expectedEnd = LocalDateTime.of(2026, 12, 30, 7, 0).atZone(utc).toInstant().toEpochMilli()
         assertEquals(ActiveReminderStatus.SNOOZED, repo.getActiveReminder("snz")?.status)
         assertEquals(expectedEnd, sn.first.scheduled["snz"])
+    }
+
+    @Test
+    fun checkOverdueReminders_firesDelayedReminderImmediatelyAndRespectsAlarmStyle() = runTest {
+        val shell = FakeShellPrefs()
+        val (engine, repo, sn) = createEngine(shellPrefs = shell)
+        repo.upsertDiscoveredApp("com.phone", "Phone", NotificationCategory.MISSED_CALL, fakeNow)
+        repo.setAppMonitored("com.phone", true)
+        shell.setAppAlarmStyle("com.phone", true)
+
+        engine.onNotificationPosted(NotificationSignal("ov1", "com.phone", "Phone", NotificationCategory.MISSED_CALL, fakeNow))
+        assertTrue(sn.second.posted.isEmpty())
+
+        // Simulate phone waking up after Doze delayed alarm past due time (12 minutes later)
+        fakeNow += 12 * 60_000L
+        engine.checkOverdueReminders()
+
+        assertEquals(listOf("ov1"), sn.second.posted)
+        assertEquals(listOf(true), sn.second.postedAlarmFlags)
+        assertEquals(1, repo.getActiveReminder("ov1")?.remindersSent)
     }
 }

@@ -8,6 +8,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -21,14 +22,11 @@ import com.pingback.app.MainActivity
 import com.pingback.app.R
 import com.pingback.core.model.ActiveReminder
 import com.pingback.core.model.MonitoringRepository
+import com.pingback.core.model.QuietHoursCalculator
 import com.pingback.core.model.ReminderEngine
 import com.pingback.core.model.ThemeMode
 import com.pingback.core.notifications.ReminderNotificationConstants
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -71,8 +69,6 @@ class FloatingIconManager @Inject constructor(
     private var lastFloatingEnabled: Boolean = false
     private var dismissedUntilNewReminder: Boolean = false
     private var lastReminderIds: Set<String> = emptySet()
-
-    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 
     fun startObserving() {
         if (observeJob != null) return
@@ -355,9 +351,10 @@ class FloatingIconManager @Inject constructor(
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 typeface = Typeface.DEFAULT_BOLD
             }
-            val timeStr = Instant.ofEpochMilli(reminder.receivedAtMs)
-                .atZone(ZoneId.systemDefault())
-                .format(timeFormatter)
+            val timeStr = QuietHoursCalculator.formatEpochMs(
+                epochMs = reminder.receivedAtMs,
+                is24Hour = DateFormat.is24HourFormat(context),
+            )
             val sub = TextView(context).apply {
                 text = "Received $timeStr · ${reminder.remindersSent} sent"
                 setTextColor(textMuted)

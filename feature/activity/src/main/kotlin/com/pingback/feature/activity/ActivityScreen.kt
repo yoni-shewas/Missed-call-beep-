@@ -68,6 +68,7 @@ import com.pingback.core.designsystem.components.PingBackRootHeader
 import com.pingback.core.designsystem.components.PingBackScreenCanvas
 import com.pingback.core.designsystem.components.PingBackSectionHeader
 import com.pingback.core.designsystem.components.PingBackTonalPillButton
+import com.pingback.core.designsystem.components.rememberIs24HourFormat
 import com.pingback.core.designsystem.theme.PingBackTheme
 import com.pingback.core.model.ActiveReminder
 import com.pingback.core.model.ActiveReminderStatus
@@ -76,6 +77,7 @@ import com.pingback.core.model.HistoryEntry
 import com.pingback.core.model.HistoryEventType
 import com.pingback.core.model.HistoryRetentionCalculator
 import com.pingback.core.model.MonitoringRepository
+import com.pingback.core.model.QuietHoursCalculator
 import com.pingback.core.model.ReminderEngine
 import com.pingback.core.model.ReminderInsights
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -415,7 +417,7 @@ private fun ActiveTabContent(
     onSnoozeAll: () -> Unit,
     onRequestDismissAll: () -> Unit,
 ) {
-    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    val timeFormatter = QuietHoursCalculator.timeFormatter(rememberIs24HourFormat())
 
     PingBackSectionHeader(
         title = "Needs attention",
@@ -602,7 +604,7 @@ private fun HistoryTabContent(
 ) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    val timeFormatter = QuietHoursCalculator.timeFormatter(rememberIs24HourFormat())
 
     // Local Reminder Insights Card (Pro)
     if (history.isNotEmpty()) {

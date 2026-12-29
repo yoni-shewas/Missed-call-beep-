@@ -70,6 +70,7 @@ import com.pingback.core.model.MonitoringRepository
 import com.pingback.core.model.PermissionChecker
 import com.pingback.core.model.PermissionStatus
 import com.pingback.core.model.ReminderEngine
+import com.pingback.core.model.ReminderNotifier
 import com.pingback.core.model.StopCondition
 import com.pingback.core.model.StorageStats
 import com.pingback.core.model.UserPreferences
@@ -88,6 +89,7 @@ class SubSettingsViewModel @Inject constructor(
     private val repository: MonitoringRepository,
     private val shellPrefs: AppShellPreferencesRepository,
     private val reminderEngine: ReminderEngine,
+    private val reminderNotifier: ReminderNotifier,
     private val permissionChecker: PermissionChecker,
     private val adsRepository: AdsRepository,
 ) : ViewModel() {
@@ -100,6 +102,9 @@ class SubSettingsViewModel @Inject constructor(
     val prefs: StateFlow<UserPreferences> = repository.observeUserPreferences()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences())
 
+    val alarmStyleEnabled: StateFlow<Boolean> = shellPrefs.alarmStyleEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     val storageStats: StateFlow<StorageStats> = repository.observeStorageStats()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StorageStats())
 
@@ -108,6 +113,31 @@ class SubSettingsViewModel @Inject constructor(
 
     fun refreshPermissions() {
         permFlow.value = permissionChecker.status()
+    }
+
+    fun setAlarmStyleEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            shellPrefs.setAlarmStyleEnabled(enabled)
+        }
+    }
+
+    fun sendTestAlert() {
+        val p = prefs.value
+        val alarm = alarmStyleEnabled.value
+        if (!permissionChecker.isPostNotificationsGranted()) {
+            _message.value = "Turn on Notifications permission first so PingBack can show alerts."
+            return
+        }
+        reminderNotifier.postTestAlert(
+            soundProfile = p.defaultSoundProfile,
+            vibrationEnabled = p.defaultVibrationEnabled,
+            alarmStyle = alarm,
+        )
+        _message.value = if (alarm) {
+            "Test alarm-style alert sent! Check your screen or notification shade."
+        } else {
+            "Test reminder sent! Check your notification shade."
+        }
     }
 
     fun updatePrefs(transform: (UserPreferences) -> UserPreferences) {
@@ -243,6 +273,21 @@ fun PermissionsRoute(
                     PermissionIntents.safeStart(context, PermissionIntents.overlaySettings(context))
                 },
             )
+            PingBackDivider()
+            PingBackListRow(
+                title = "Full-screen reminders",
+                subtitle = if (perms.fullScreenIntentAllowed) {
+                    "Allowed · Optional alarm-style alerts can wake your screen."
+                } else {
+                    "Optional · Enable so alarm-style reminders appear full-screen when locked."
+                },
+                leadingIcon = Icons.Outlined.NotificationsNone,
+                trailingText = if (perms.fullScreenIntentAllowed) "Allowed" else "Optional",
+                showChevron = true,
+                onClick = {
+                    PermissionIntents.safeStart(context, PermissionIntents.fullScreenIntentSettings(context))
+                },
+            )
         }
 
         Spacer(Modifier.height(14.dp))
@@ -343,6 +388,8 @@ fun ReminderDefaultsRoute(
 ) {
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val perms by viewModel.permissions.collectAsStateWithLifecycle()
+    val alarmStyleEnabled by viewModel.alarmStyleEnabled.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -443,6 +490,54 @@ fun ReminderDefaultsRoute(
         }
 
         Spacer(Modifier.height(20.dp))
+        PingBackSectionHeader(title = "Alert style & testing")
+        Spacer(Modifier.height(10.dp))
+        PingBackCard {
+            PingBackListRow(
+                title = "Alarm-style full-screen alert",
+                subtitle = if (alarmStyleEnabled && !perms.fullScreenIntentAllowed) {
+                    "On · Allow \"Full-screen reminders\" in Permissions for lock-screen pop-up."
+                } else {
+                    "Wake screen and ring gently with big Snooze & Dismiss buttons."
+                },
+                leadingIcon = Icons.Outlined.NotificationsActive,
+                trailingContent = {
+                    PingBackSwitch(
+                        checked = alarmStyleEnabled,
+                        onCheckedChange = viewModel::setAlarmStyleEnabled,
+                        contentDesc = "Toggle alarm-style full-screen alerts",
+                    )
+                },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        PingBackOutlinedPillButton(
+            text = if (alarmStyleEnabled) "Test alarm-style alert now" else "Send test reminder now",
+            onClick = {
+                viewModel.sendTestAlert()
+                if (alarmStyleEnabled && perms.postNotificationsGranted) {
+                    val previewIntent = android.content.Intent("com.pingback.action.SHOW_FULLSCREEN_ALERT").apply {
+                        setPackage(context.packageName)
+                        putExtra("extra_reminder_id", "pingback_test_preview")
+                        putExtra("extra_app_label", "PingBack test alert")
+                        putExtra("extra_reminders_sent", 1)
+                        putExtra("extra_received_at_ms", System.currentTimeMillis())
+                        putExtra("extra_sound_profile_id", prefs.defaultSoundProfile.id)
+                        putExtra("extra_vibration_enabled", prefs.defaultVibrationEnabled)
+                        putExtra("extra_snooze_minutes", prefs.defaultSnoozeDurationMinutes)
+                        putExtra("extra_is_test_alert", true)
+                    }
+                    runCatching { context.startActivity(previewIntent) }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (!message.isNullOrBlank()) {
+            Spacer(Modifier.height(10.dp))
+            PingBackInfoBanner(text = message!!, icon = Icons.Outlined.NotificationsNone)
+        }
+
+        Spacer(Modifier.height(20.dp))
         PingBackSectionHeader(title = "Optional quick resolve")
         Spacer(Modifier.height(10.dp))
         PingBackCard {
@@ -527,7 +622,7 @@ fun ReminderDefaultsRoute(
                     DefaultPicker.INTERVAL -> {
                         Text("Default repeat interval", style = MaterialTheme.typography.headlineSmall)
                         Spacer(Modifier.height(10.dp))
-                        listOf(2, 5, 10, 15, 30, 60).forEach { min ->
+                        listOf(1, 2, 5, 10, 15, 30, 60).forEach { min ->
                             SettingsSheetOption(
                                 label = "Every $min min",
                                 selected = prefs.defaultRepeatIntervalMinutes == min,
@@ -555,7 +650,7 @@ fun ReminderDefaultsRoute(
                     DefaultPicker.SNOOZE -> {
                         Text("Default snooze duration", style = MaterialTheme.typography.headlineSmall)
                         Spacer(Modifier.height(10.dp))
-                        listOf(5, 10, 15, 30, 60).forEach { min ->
+                        listOf(1, 5, 10, 15, 30, 60).forEach { min ->
                             SettingsSheetOption(
                                 label = "$min min",
                                 selected = prefs.defaultSnoozeDurationMinutes == min,

@@ -354,4 +354,36 @@ class PingBackUiTest {
         composeRule.onNode(hasText("Dismiss all") and hasAnyAncestor(isDialog())).performClick()
         assertTrue(dismissedAll)
     }
+
+    @Test
+    fun dashboard_warnsWhenNotificationsAreBlockedEvenWithListenerAccess() {
+        var openedPerms = false
+        composeRule.setContent {
+            PingBackTheme(themeMode = ThemeMode.LIGHT) {
+                DashboardScreen(
+                    state = DashboardUiState(
+                        permissions = PermissionStatus(
+                            notificationAccessGranted = true,
+                            postNotificationsGranted = false,
+                            overlayPermissionGranted = false,
+                            ignoringBatteryOptimizations = false,
+                            backgroundRestricted = false,
+                        ),
+                    ),
+                    onTogglePause = {},
+                    onOpenApps = {},
+                    onOpenActivityActive = {},
+                    onOpenActivityHistory = {},
+                    onOpenQuietHours = {},
+                    onOpenSoundStudio = {},
+                    onOpenPrivacy = {},
+                    onOpenPermissions = { openedPerms = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("ALERTS BLOCKED").assertIsDisplayed()
+        composeRule.onNodeWithText("Turn on alerts").assertIsDisplayed()
+        composeRule.onNodeWithText("Allow notifications").performClick()
+        assertTrue(openedPerms)
+    }
 }

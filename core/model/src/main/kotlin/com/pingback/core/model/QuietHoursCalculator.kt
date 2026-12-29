@@ -18,8 +18,24 @@ data class QuietPeriodWindow(
 
 object QuietHoursCalculator {
 
-    private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    private val timeFormatter24 = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    private val timeFormatter12 = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
     private val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())
+
+    fun timeFormatter(is24Hour: Boolean): DateTimeFormatter =
+        if (is24Hour) timeFormatter24 else timeFormatter12
+
+    fun formatInstant(
+        instant: Instant,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        is24Hour: Boolean = true,
+    ): String = instant.atZone(zoneId).format(timeFormatter(is24Hour))
+
+    fun formatEpochMs(
+        epochMs: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        is24Hour: Boolean = true,
+    ): String = formatInstant(Instant.ofEpochMilli(epochMs), zoneId, is24Hour)
 
     /**
      * Checks whether [instant] falls inside any enabled schedule in [schedules].
@@ -122,8 +138,8 @@ object QuietHoursCalculator {
         return null
     }
 
-    fun formatMinuteOfDay(minuteOfDay: Int): String =
-        minuteToLocalTime(minuteOfDay).format(timeFormatter)
+    fun formatMinuteOfDay(minuteOfDay: Int, is24Hour: Boolean = true): String =
+        minuteToLocalTime(minuteOfDay).format(timeFormatter(is24Hour))
 
     fun minuteToLocalTime(minuteOfDay: Int): LocalTime {
         val clamped = ((minuteOfDay % 1440) + 1440) % 1440
@@ -149,18 +165,23 @@ object QuietHoursCalculator {
         }
     }
 
-    fun formatSummaryLine(schedule: QuietHoursSchedule): String {
+    fun formatSummaryLine(schedule: QuietHoursSchedule, is24Hour: Boolean = true): String {
         if (!schedule.enabled || schedule.activeDays.isEmpty()) return "Off"
         val days = summarizeDays(schedule.activeDays)
-        val start = formatMinuteOfDay(schedule.startMinuteOfDay)
-        val end = formatMinuteOfDay(schedule.endMinuteOfDay)
+        val start = formatMinuteOfDay(schedule.startMinuteOfDay, is24Hour)
+        val end = formatMinuteOfDay(schedule.endMinuteOfDay, is24Hour)
         return "$days · $start–$end"
     }
 
-    fun formatWindowHeading(window: QuietPeriodWindow, today: LocalDate): String {
+    fun formatWindowHeading(
+        window: QuietPeriodWindow,
+        today: LocalDate,
+        is24Hour: Boolean = true,
+    ): String {
         val startDate = window.start.toLocalDate()
-        val startLabel = window.start.format(timeFormatter)
-        val endLabel = window.end.format(timeFormatter)
+        val fmt = timeFormatter(is24Hour)
+        val startLabel = window.start.format(fmt)
+        val endLabel = window.end.format(fmt)
         val dayPrefix = when (startDate) {
             today -> if (window.start.hour >= 17 || window.end.toLocalDate().isAfter(startDate)) {
                 "Tonight"

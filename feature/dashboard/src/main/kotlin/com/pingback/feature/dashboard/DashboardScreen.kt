@@ -65,6 +65,7 @@ import com.pingback.core.designsystem.components.PingBackPrimaryButton
 import com.pingback.core.designsystem.components.PingBackPulseRing
 import com.pingback.core.designsystem.components.PingBackScreenCanvas
 import com.pingback.core.designsystem.components.PingBackSectionHeader
+import com.pingback.core.designsystem.components.rememberIs24HourFormat
 import com.pingback.core.designsystem.theme.PingBackTheme
 import com.pingback.core.model.AdState
 import com.pingback.core.model.AdsRepository
@@ -93,9 +94,11 @@ data class DashboardUiState(
     val permissions: PermissionStatus,
     val isMonitoringPaused: Boolean = false,
     val quietHoursActiveUntilText: String? = null,
+    val quietHoursActiveUntilMs: Long? = null,
     val monitoredAppsCount: Int = 0,
     val activeRemindersCount: Int = 0,
     val nextReminderTimeText: String = "--:--",
+    val nextReminderAtMs: Long? = null,
     val recentActivity: List<HistoryEntry> = emptyList(),
     val adState: AdState = AdState(),
     val bannerAdUnitId: String = "",
@@ -152,9 +155,11 @@ class DashboardViewModel @Inject constructor(
             permissions = perms,
             isMonitoringPaused = prefs.globalMonitoringPaused,
             quietHoursActiveUntilText = quietUntilText,
+            quietHoursActiveUntilMs = quietEnd?.toEpochMilli(),
             monitoredAppsCount = apps.count { it.isMonitored },
             activeRemindersCount = active.size,
             nextReminderTimeText = nextFormatted,
+            nextReminderAtMs = nextMs,
             recentActivity = recent,
             adState = ad,
             bannerAdUnitId = bannerAdUnitId,
@@ -219,11 +224,19 @@ fun DashboardScreen(
     onOpenPrivacy: () -> Unit,
     onOpenPermissions: () -> Unit,
 ) {
-    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    val is24Hour = rememberIs24HourFormat()
+    val timeFormatter = QuietHoursCalculator.timeFormatter(is24Hour)
     val haptics = LocalHapticFeedback.current
     val hasAccess = state.permissions.notificationAccessGranted
-    val isLive = hasAccess && !state.isMonitoringPaused
-    val inQuietHours = isLive && state.quietHoursActiveUntilText != null
+    val canPostAlerts = state.permissions.postNotificationsGranted
+    val isLive = hasAccess && canPostAlerts && !state.isMonitoringPaused
+    val quietUntilLabel = state.quietHoursActiveUntilMs?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(timeFormatter)
+    } ?: state.quietHoursActiveUntilText
+    val inQuietHours = isLive && quietUntilLabel != null
+    val nextReminderLabel = state.nextReminderAtMs?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(timeFormatter)
+    } ?: state.nextReminderTimeText
 
     PingBackScreenCanvas(variant = PingBackBackdropVariant.HERO) {
     Column(
@@ -293,12 +306,14 @@ fun DashboardScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         val statusTag = when {
                             !hasAccess -> "ACCESS NEEDED"
+                            !canPostAlerts -> "ALERTS BLOCKED"
                             state.isMonitoringPaused -> "MONITORING PAUSED"
                             inQuietHours -> "QUIET HOURS ACTIVE"
                             else -> "LIVE MONITORING"
                         }
                         val heroTitle = when {
                             !hasAccess -> "Monitoring off"
+                            !canPostAlerts -> "Turn on alerts"
                             state.isMonitoringPaused -> "Monitoring paused"
                             inQuietHours -> "Alerts hushed"
                             else -> "Monitoring on"
@@ -306,8 +321,9 @@ fun DashboardScreen(
                         val appCountWord = if (state.monitoredAppsCount == 1) "app" else "apps"
                         val heroSubtitle = when {
                             !hasAccess -> "Grant notification access to begin."
+                            !canPostAlerts -> "Allow notifications so PingBack can alert you."
                             state.isMonitoringPaused -> "Alerts paused until you resume."
-                            inQuietHours -> "Tracking silently until ${state.quietHoursActiveUntilText}."
+                            inQuietHours -> "Tracking silently until $quietUntilLabel."
                             else -> "Watching ${state.monitoredAppsCount} $appCountWord on this device."
                         }
                         AnimatedContent(
@@ -369,6 +385,16 @@ fun DashboardScreen(
                             },
                         )
                     }
+                    !canPostAlerts -> {
+                        PingBackPrimaryButton(
+                            text = "Allow notifications",
+                            leadingIcon = Icons.Outlined.NotificationsNone,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenPermissions()
+                            },
+                        )
+                    }
                     state.isMonitoringPaused -> {
                         PingBackPrimaryButton(
                             text = "Resume monitoring",
@@ -413,7 +439,7 @@ fun DashboardScreen(
                 onClick = onOpenActivityActive,
             )
             StatTile(
-                value = state.nextReminderTimeText,
+                value = nextReminderLabel,
                 label = "Next reminder",
                 modifier = Modifier.weight(1f),
                 onClick = onOpenActivityActive,

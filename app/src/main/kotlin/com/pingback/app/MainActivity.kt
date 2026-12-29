@@ -20,6 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -37,6 +40,7 @@ import com.pingback.core.model.BackgroundPatternStyle
 import com.pingback.core.model.BillingRepository
 import com.pingback.core.model.MonitoringRepository
 import com.pingback.core.model.PatternIntensity
+import com.pingback.core.model.ReminderEngine
 import com.pingback.core.model.ThemeMode
 import com.pingback.core.notifications.ReminderNotificationConstants
 import com.pingback.feature.activity.ActivityRoute
@@ -66,6 +70,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var adsRepository: AdsRepository
     @Inject lateinit var billingRepository: BillingRepository
     @Inject lateinit var floatingIconManager: FloatingIconManager
+    @Inject lateinit var reminderEngine: ReminderEngine
 
     private var openActivityTabRequested by mutableStateOf(false)
 
@@ -93,6 +98,9 @@ class MainActivity : ComponentActivity() {
 
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 floatingIconManager.refreshNow()
+                lifecycleScope.launch(Dispatchers.IO) {
+                    runCatching { reminderEngine.checkOverdueReminders() }
+                }
             }
 
             PingBackTheme(

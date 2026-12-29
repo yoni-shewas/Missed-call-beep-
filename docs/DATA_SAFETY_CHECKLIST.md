@@ -12,6 +12,7 @@ Verify with `aapt2 dump permissions` or Android Studio Merged Manifest viewer be
 | `POST_NOTIFICATIONS` | Declared | Post local reminder notifications on Android 13+ |
 | `RECEIVE_BOOT_COMPLETED` | Declared | Reschedule active reminders after reboot / app update |
 | `VIBRATE` | Declared | Haptic feedback for vibration-only and preview alerts |
+| `USE_FULL_SCREEN_INTENT` | Optional (off by default in app settings) | Used only when the user turns on Alarm-style full-screen alerts (checked with `canUseFullScreenIntent()` on Android 14+) |
 | `SYSTEM_ALERT_WINDOW` | Optional (off by default) | Only used when user opts into the floating quick-resolve icon |
 | `INTERNET` / `ACCESS_NETWORK_STATE` | Declared | Solely for optional AdMob, UMP consent, and Play Billing |
 | `AD_ID` / `ACCESS_ADSERVICES_*` | Merged from `play-services-ads` | Consent-gated advertising & Privacy Sandbox attribution |

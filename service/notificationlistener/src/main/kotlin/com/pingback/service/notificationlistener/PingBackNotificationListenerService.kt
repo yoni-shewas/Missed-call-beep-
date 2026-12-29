@@ -1,12 +1,16 @@
 package com.pingback.service.notificationlistener
 
 import android.app.Notification
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.pingback.core.model.NotificationFilter
 import com.pingback.core.model.NotificationKeyHasher
 import com.pingback.core.model.NotificationSignal
@@ -34,9 +38,21 @@ class PingBackNotificationListenerService : NotificationListenerService() {
     @Inject lateinit var reminderEngine: ReminderEngine
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var unlockReceiverRegistered = false
+
+    private val screenUnlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_PRESENT || intent.action == Intent.ACTION_SCREEN_ON) {
+                serviceScope.launch {
+                    runCatching { reminderEngine.checkOverdueReminders() }
+                }
+            }
+        }
+    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        registerUnlockReceiver()
         Log.i(TAG, "Notification listener connected; syncing active metadata.")
         serviceScope.launch {
             runCatching {
@@ -44,6 +60,7 @@ class PingBackNotificationListenerService : NotificationListenerService() {
                     ?.mapNotNull { it.toMinimalSignal(this@PingBackNotificationListenerService) }
                     .orEmpty()
                 reminderEngine.syncActiveNotifications(signals)
+                reminderEngine.checkOverdueReminders()
             }.onFailure {
                 Log.w(TAG, "Active notification sync skipped: ${it.javaClass.simpleName}")
             }
@@ -52,6 +69,7 @@ class PingBackNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        unregisterUnlockReceiver()
         Log.i(TAG, "Notification listener disconnected; requesting rebind.")
         runCatching {
             requestRebind(ComponentName(this, PingBackNotificationListenerService::class.java))
@@ -62,10 +80,12 @@ class PingBackNotificationListenerService : NotificationListenerService() {
         val statusBarNotification = sbn ?: return
         val signal = statusBarNotification.toMinimalSignal(this) ?: return
         serviceScope.launch {
-            runCatching { reminderEngine.onNotificationPosted(signal) }
-                .onFailure {
-                    Log.w(TAG, "Failed handling posted event: ${it.javaClass.simpleName}")
-                }
+            runCatching {
+                reminderEngine.onNotificationPosted(signal)
+                reminderEngine.checkOverdueReminders()
+            }.onFailure {
+                Log.w(TAG, "Failed handling posted event: ${it.javaClass.simpleName}")
+            }
         }
     }
 
@@ -82,8 +102,32 @@ class PingBackNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        unregisterUnlockReceiver()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun registerUnlockReceiver() {
+        if (unlockReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                screenUnlockReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            unlockReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterUnlockReceiver() {
+        if (!unlockReceiverRegistered) return
+        unlockReceiverRegistered = false
+        runCatching { unregisterReceiver(screenUnlockReceiver) }
     }
 
     private companion object {

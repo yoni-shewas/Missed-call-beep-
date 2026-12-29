@@ -331,6 +331,7 @@ data class PermissionStatus(
     val overlayPermissionGranted: Boolean,
     val ignoringBatteryOptimizations: Boolean,
     val backgroundRestricted: Boolean,
+    val fullScreenIntentAllowed: Boolean = true,
 )
 
 data class StorageStats(

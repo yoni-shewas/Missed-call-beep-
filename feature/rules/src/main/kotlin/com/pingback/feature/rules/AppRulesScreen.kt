@@ -70,6 +70,7 @@ import com.pingback.core.designsystem.components.PingBackSectionHeader
 import com.pingback.core.designsystem.components.PingBackSwitch
 import com.pingback.core.designsystem.theme.PingBackTheme
 import com.pingback.core.model.AppRule
+import com.pingback.core.model.AppShellPreferencesRepository
 import com.pingback.core.model.BillingRepository
 import com.pingback.core.model.MonitoringRepository
 import com.pingback.core.model.NotificationCategory
@@ -92,6 +93,7 @@ data class AppRulesUiState(
     val category: NotificationCategory = NotificationCategory.GENERAL,
     val isMonitored: Boolean = false,
     val isPaused: Boolean = false,
+    val alarmStyleForApp: Boolean = false,
     val draftRule: AppRule = AppRule(packageName = ""),
     val isProUnlocked: Boolean = false,
     val loaded: Boolean = false,
@@ -116,6 +118,7 @@ private enum class RulePreset(
 class AppRulesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: MonitoringRepository,
+    private val shellPrefs: AppShellPreferencesRepository,
     private val reminderEngine: ReminderEngine,
     private val billingRepository: BillingRepository,
 ) : ViewModel() {
@@ -150,6 +153,15 @@ class AppRulesViewModel @Inject constructor(
                 _uiState.update { it.copy(isProUnlocked = pro.isProUnlocked) }
             }
         }
+        viewModelScope.launch {
+            shellPrefs.alarmStylePackages.collect { pkgs ->
+                _uiState.update { it.copy(alarmStyleForApp = packageName in pkgs) }
+            }
+        }
+    }
+
+    fun setAlarmStyleForApp(enabled: Boolean) {
+        _uiState.update { it.copy(alarmStyleForApp = enabled) }
     }
 
     fun setMonitored(monitored: Boolean) {
@@ -180,6 +192,7 @@ class AppRulesViewModel @Inject constructor(
         viewModelScope.launch {
             repository.setAppMonitored(state.packageName, state.isMonitored)
             repository.setAppPaused(state.packageName, state.isPaused)
+            shellPrefs.setAppAlarmStyle(state.packageName, state.alarmStyleForApp)
             repository.saveAppRule(
                 state.draftRule.copy(
                     packageName = state.packageName,
@@ -377,6 +390,21 @@ fun AppRulesRoute(
                     showChevron = true,
                     onClick = { activePicker = RulePicker.PRIORITY },
                 )
+                PingBackDivider()
+                PingBackListRow(
+                    title = "Alarm-style alert",
+                    subtitle = "Rings & pops up full-screen like an alarm",
+                    trailingContent = {
+                        PingBackSwitch(
+                            checked = state.alarmStyleForApp,
+                            onCheckedChange = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.setAlarmStyleForApp(it)
+                            },
+                            contentDesc = "Alarm-style alert for ${state.appLabel}",
+                        )
+                    },
+                )
             }
 
             Spacer(Modifier.height(20.dp))
@@ -490,7 +518,7 @@ fun AppRulesRoute(
                 when (picker) {
                     RulePicker.INTERVAL -> {
                         SheetTitle("Repeat interval")
-                        listOf(2, 5, 10, 15, 30, 60).forEach { min ->
+                        listOf(1, 2, 5, 10, 15, 30, 60).forEach { min ->
                             SheetChoiceRow(
                                 label = "Every $min min",
                                 selected = state.draftRule.repeatIntervalMinutes == min,
@@ -571,7 +599,7 @@ fun AppRulesRoute(
                     }
                     RulePicker.SNOOZE -> {
                         SheetTitle("Snooze duration")
-                        listOf(5, 10, 15, 30, 60).forEach { min ->
+                        listOf(1, 5, 10, 15, 30, 60).forEach { min ->
                             SheetChoiceRow(
                                 label = "$min min",
                                 selected = state.draftRule.snoozeDurationMinutes == min,

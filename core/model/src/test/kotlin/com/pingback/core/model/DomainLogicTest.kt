@@ -318,4 +318,18 @@ class DomainLogicTest {
         assertEquals(3, insights.totalRemindersSent)
         assertEquals(listOf(1, 0, 0, 0, 0, 0, 1), insights.dailySentLast7Days)
     }
+
+    @Test
+    fun quietHours_formats12HourAnd24HourSystemTime() {
+        val schedule = QuietHoursSchedule(
+            enabled = true,
+            activeDays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY),
+            startMinuteOfDay = 22 * 60,
+            endMinuteOfDay = 7 * 60,
+        )
+        assertEquals("22:00", QuietHoursCalculator.formatMinuteOfDay(22 * 60, is24Hour = true))
+        assertEquals("10:00 PM", QuietHoursCalculator.formatMinuteOfDay(22 * 60, is24Hour = false))
+        assertEquals("7:00 AM", QuietHoursCalculator.formatMinuteOfDay(7 * 60, is24Hour = false))
+        assertTrue(QuietHoursCalculator.formatSummaryLine(schedule, is24Hour = false).contains("10:00 PM–7:00 AM"))
+    }
 }

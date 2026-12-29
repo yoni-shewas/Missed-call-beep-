@@ -62,4 +62,12 @@ class ReminderNotificationConstantsTest {
         assertTrue(id1 >= 1000)
         assertTrue(ReminderNotificationConstants.notificationId("") >= 1000)
     }
+
+    @Test
+    fun alarmChannelId_isDistinctFromStandardChannelId() {
+        val standard = ReminderNotificationConstants.channelId(SoundProfile.SOFT_CHIME, true, ReminderPriority.HIGH)
+        val alarm = ReminderNotificationConstants.alarmChannelId(SoundProfile.SOFT_CHIME, true)
+        assertTrue(alarm.startsWith("pingback_alarm_"))
+        assertTrue(standard != alarm)
+    }
 }

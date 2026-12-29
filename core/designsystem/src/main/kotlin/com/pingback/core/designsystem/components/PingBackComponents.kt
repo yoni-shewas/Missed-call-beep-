@@ -1,6 +1,7 @@
 package com.pingback.core.designsystem.components
 
 import android.content.pm.PackageManager
+import android.text.format.DateFormat
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
@@ -972,5 +973,18 @@ fun AppIconTile(
                 modifier = Modifier.size(size * 0.50f),
             )
         }
+    }
+}
+
+/**
+ * Returns whether the user's device is configured for 24-hour time (true) or
+ * 12-hour AM/PM time (false). Re-evaluates automatically whenever configuration changes.
+ */
+@Composable
+fun rememberIs24HourFormat(): Boolean {
+    val context = LocalContext.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    return remember(context, configuration) {
+        DateFormat.is24HourFormat(context)
     }
 }

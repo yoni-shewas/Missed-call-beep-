@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pingback.core.model.AppShellPreferencesRepository
 import com.pingback.core.model.BackgroundPatternStyle
@@ -53,6 +54,12 @@ class DataStoreShellPreferencesRepository @Inject constructor(
     override val patternIntensity: Flow<PatternIntensity> =
         safeData.map { PatternIntensity.fromId(it[KEY_PATTERN_INTENSITY]) }
 
+    override val alarmStyleEnabled: Flow<Boolean> =
+        safeData.map { it[KEY_ALARM_STYLE_ENABLED] ?: false }
+
+    override val alarmStylePackages: Flow<Set<String>> =
+        safeData.map { it[KEY_ALARM_STYLE_PACKAGES] ?: emptySet() }
+
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         context.shellPrefsDataStore.edit { it[KEY_ONBOARDING_COMPLETED] = completed }
     }
@@ -77,6 +84,17 @@ class DataStoreShellPreferencesRepository @Inject constructor(
         context.shellPrefsDataStore.edit { it[KEY_PATTERN_INTENSITY] = intensity.id }
     }
 
+    override suspend fun setAlarmStyleEnabled(enabled: Boolean) {
+        context.shellPrefsDataStore.edit { it[KEY_ALARM_STYLE_ENABLED] = enabled }
+    }
+
+    override suspend fun setAppAlarmStyle(packageName: String, enabled: Boolean) {
+        context.shellPrefsDataStore.edit { prefs ->
+            val current = prefs[KEY_ALARM_STYLE_PACKAGES] ?: emptySet()
+            prefs[KEY_ALARM_STYLE_PACKAGES] = if (enabled) current + packageName else current - packageName
+        }
+    }
+
     override suspend fun clearAllShellPrefs() {
         context.shellPrefsDataStore.edit { prefs ->
             val pro = prefs[KEY_CACHED_PRO_VERIFIED] ?: false
@@ -92,6 +110,8 @@ class DataStoreShellPreferencesRepository @Inject constructor(
         val KEY_OVERLAY_DISMISSED_AT = longPreferencesKey("overlay_dismissed_at_ms")
         val KEY_BACKGROUND_PATTERN = stringPreferencesKey("background_pattern_style")
         val KEY_PATTERN_INTENSITY = stringPreferencesKey("pattern_intensity")
+        val KEY_ALARM_STYLE_ENABLED = booleanPreferencesKey("alarm_style_enabled")
+        val KEY_ALARM_STYLE_PACKAGES = stringSetPreferencesKey("alarm_style_packages")
     }
 }
 

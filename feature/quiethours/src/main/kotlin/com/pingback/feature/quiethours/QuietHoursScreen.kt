@@ -72,6 +72,7 @@ import com.pingback.core.designsystem.components.PingBackPrimaryButton
 import com.pingback.core.designsystem.components.PingBackScreenCanvas
 import com.pingback.core.designsystem.components.PingBackSectionHeader
 import com.pingback.core.designsystem.components.PingBackSwitch
+import com.pingback.core.designsystem.components.rememberIs24HourFormat
 import com.pingback.core.designsystem.theme.PingBackTheme
 import com.pingback.core.model.BillingRepository
 import com.pingback.core.model.MonitoringRepository
@@ -214,6 +215,7 @@ fun QuietHoursRoute(
     val nextWindow = remember(schedule) {
         QuietHoursCalculator.nextQuietPeriod(now, schedule)
     }
+    val is24Hour = rememberIs24HourFormat()
     val haptics = LocalHapticFeedback.current
 
     PingBackScreenCanvas(variant = PingBackBackdropVariant.ORBIT) {
@@ -362,14 +364,14 @@ fun QuietHoursRoute(
             ) {
                 TimeWindowCard(
                     label = "Starts",
-                    timeText = QuietHoursCalculator.formatMinuteOfDay(schedule.startMinuteOfDay),
+                    timeText = QuietHoursCalculator.formatMinuteOfDay(schedule.startMinuteOfDay, is24Hour),
                     caption = "Selected day",
                     onClick = { editingTime = EditingTime.START },
                     modifier = Modifier.weight(1f),
                 )
                 TimeWindowCard(
                     label = "Ends",
-                    timeText = QuietHoursCalculator.formatMinuteOfDay(schedule.endMinuteOfDay),
+                    timeText = QuietHoursCalculator.formatMinuteOfDay(schedule.endMinuteOfDay, is24Hour),
                     caption = if (schedule.spansMidnight) "Next morning" else "Same day",
                     onClick = { editingTime = EditingTime.END },
                     modifier = Modifier.weight(1f),
@@ -418,7 +420,7 @@ fun QuietHoursRoute(
                     Spacer(Modifier.height(8.dp))
                     if (nextWindow != null) {
                         Text(
-                            text = QuietHoursCalculator.formatWindowHeading(nextWindow, LocalDate.now()),
+                            text = QuietHoursCalculator.formatWindowHeading(nextWindow, LocalDate.now(), is24Hour),
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFeatureSettings = "tnum",
                             ),
@@ -447,6 +449,7 @@ fun QuietHoursRoute(
                     QuietHoursTimelineBar(
                         startMinute = schedule.startMinuteOfDay,
                         endMinute = schedule.endMinuteOfDay,
+                        is24Hour = is24Hour,
                     )
                 }
             }
@@ -479,7 +482,7 @@ fun QuietHoursRoute(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(extra.name, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    QuietHoursCalculator.formatSummaryLine(extra),
+                                    QuietHoursCalculator.formatSummaryLine(extra, is24Hour),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -535,7 +538,7 @@ fun QuietHoursRoute(
         val pickerState = rememberTimePickerState(
             initialHour = initialMinutes / 60,
             initialMinute = initialMinutes % 60,
-            is24Hour = true,
+            is24Hour = is24Hour,
         )
         AlertDialog(
             onDismissRequest = { editingTime = null },
@@ -609,14 +612,14 @@ fun QuietHoursRoute(
                 ) {
                     TimeWindowCard(
                         label = "Starts",
-                        timeText = QuietHoursCalculator.formatMinuteOfDay(extraDraft.startMinuteOfDay),
+                        timeText = QuietHoursCalculator.formatMinuteOfDay(extraDraft.startMinuteOfDay, is24Hour),
                         caption = "Selected day",
                         onClick = { editingExtraTime = EditingTime.START },
                         modifier = Modifier.weight(1f),
                     )
                     TimeWindowCard(
                         label = "Ends",
-                        timeText = QuietHoursCalculator.formatMinuteOfDay(extraDraft.endMinuteOfDay),
+                        timeText = QuietHoursCalculator.formatMinuteOfDay(extraDraft.endMinuteOfDay, is24Hour),
                         caption = if (extraDraft.spansMidnight) "Next morning" else "Same day",
                         onClick = { editingExtraTime = EditingTime.END },
                         modifier = Modifier.weight(1f),
@@ -646,7 +649,7 @@ fun QuietHoursRoute(
         val pickerState = rememberTimePickerState(
             initialHour = initialMinutes / 60,
             initialMinute = initialMinutes % 60,
-            is24Hour = true,
+            is24Hour = is24Hour,
         )
         AlertDialog(
             onDismissRequest = { editingExtraTime = null },
@@ -722,6 +725,7 @@ private fun DayChip(
 private fun QuietHoursTimelineBar(
     startMinute: Int,
     endMinute: Int,
+    is24Hour: Boolean,
 ) {
     val trackColor = PingBackTheme.colors.highlightIconBackground.copy(alpha = 0.65f)
     val activeColor = MaterialTheme.colorScheme.primary
@@ -774,7 +778,12 @@ private fun QuietHoursTimelineBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            listOf("00:00", "06:00", "12:00", "18:00", "24:00").forEach { lbl ->
+            val labels = if (is24Hour) {
+                listOf("00:00", "06:00", "12:00", "18:00", "24:00")
+            } else {
+                listOf("12 AM", "6 AM", "12 PM", "6 PM", "12 AM")
+            }
+            labels.forEach { lbl ->
                 Text(
                     text = lbl,
                     style = MaterialTheme.typography.labelSmall.copy(

@@ -64,6 +64,7 @@ import com.pingback.core.designsystem.components.PingBackMathPatternSwatch
 import com.pingback.core.designsystem.components.PingBackRootHeader
 import com.pingback.core.designsystem.components.PingBackScreenCanvas
 import com.pingback.core.designsystem.components.PingBackSectionHeader
+import com.pingback.core.designsystem.components.rememberIs24HourFormat
 import com.pingback.core.designsystem.icons.PingBackIcons
 import com.pingback.core.designsystem.theme.PingBackTheme
 import com.pingback.core.model.AppShellPreferencesRepository
@@ -76,6 +77,7 @@ import com.pingback.core.model.PatternIntensity
 import com.pingback.core.model.PermissionChecker
 import com.pingback.core.model.PermissionStatus
 import com.pingback.core.model.QuietHoursCalculator
+import com.pingback.core.model.QuietHoursSchedule
 import com.pingback.core.model.ThemeMode
 import com.pingback.core.model.UserPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -91,6 +93,7 @@ data class SettingsUiState(
     val permissions: PermissionStatus,
     val prefs: UserPreferences = UserPreferences(),
     val quietHoursSummary: String = "Off",
+    val primaryQuietSchedule: QuietHoursSchedule? = null,
     val isProUnlocked: Boolean = false,
     val patternStyle: BackgroundPatternStyle = BackgroundPatternStyle.HARMONIC,
     val patternIntensity: PatternIntensity = PatternIntensity.BALANCED,
@@ -121,6 +124,7 @@ class SettingsViewModel @Inject constructor(
             permissions = perms,
             prefs = prefs,
             quietHoursSummary = primary?.let { QuietHoursCalculator.formatSummaryLine(it) } ?: "Off",
+            primaryQuietSchedule = primary,
             isProUnlocked = pro.isProUnlocked,
             patternStyle = style,
             patternIntensity = intensity,
@@ -184,6 +188,10 @@ fun SettingsRoute(
     var showThemeSheet by remember { mutableStateOf(false) }
     var showPatternSheet by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
+    val is24Hour = rememberIs24HourFormat()
+    val quietHoursText = state.primaryQuietSchedule?.let {
+        QuietHoursCalculator.formatSummaryLine(it, is24Hour)
+    } ?: state.quietHoursSummary
 
     val permsLabel = if (state.permissions.notificationAccessGranted && state.permissions.postNotificationsGranted) {
         "Granted"
@@ -293,7 +301,7 @@ fun SettingsRoute(
             PingBackDivider()
             PingBackListRow(
                 title = "Quiet hours",
-                subtitle = state.quietHoursSummary,
+                subtitle = quietHoursText,
                 leadingIcon = Icons.Outlined.DarkMode,
                 useBareLeadingIcon = true,
                 showChevron = true,

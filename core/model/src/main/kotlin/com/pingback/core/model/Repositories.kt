@@ -48,6 +48,8 @@ interface AppShellPreferencesRepository {
     val lastOverlayDismissBatchAtMs: Flow<Long>
     val backgroundPatternStyle: Flow<BackgroundPatternStyle>
     val patternIntensity: Flow<PatternIntensity>
+    val alarmStyleEnabled: Flow<Boolean>
+    val alarmStylePackages: Flow<Set<String>>
 
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setDisclosureAccepted(accepted: Boolean)
@@ -55,6 +57,8 @@ interface AppShellPreferencesRepository {
     suspend fun setLastOverlayDismissBatchAtMs(timestampMs: Long)
     suspend fun setBackgroundPatternStyle(style: BackgroundPatternStyle)
     suspend fun setPatternIntensity(intensity: PatternIntensity)
+    suspend fun setAlarmStyleEnabled(enabled: Boolean)
+    suspend fun setAppAlarmStyle(packageName: String, enabled: Boolean)
     suspend fun clearAllShellPrefs()
 }
 
@@ -71,7 +75,13 @@ interface ReminderNotifier {
         reminder: ActiveReminder,
         rule: AppRule,
         soundProfile: SoundProfile,
+        alarmStyle: Boolean = false,
     )
+    fun postTestAlert(
+        soundProfile: SoundProfile,
+        vibrationEnabled: Boolean,
+        alarmStyle: Boolean,
+    ) {}
     fun cancelReminderNotification(reminderId: String)
     fun cancelAllReminderNotifications()
 }
@@ -81,6 +91,7 @@ interface ReminderEngine {
     suspend fun onNotificationRemoved(keyHash: String)
     suspend fun syncActiveNotifications(signals: List<NotificationSignal>)
     suspend fun onAlarmFired(reminderId: String)
+    suspend fun checkOverdueReminders() {}
     suspend fun snoozeReminder(reminderId: String, durationMinutes: Int? = null)
     suspend fun dismissReminder(reminderId: String)
     suspend fun setGlobalPaused(paused: Boolean)
@@ -95,6 +106,7 @@ interface PermissionChecker {
     fun canDrawOverlays(): Boolean
     fun isIgnoringBatteryOptimizations(): Boolean
     fun isBackgroundRestricted(): Boolean
+    fun isFullScreenIntentAllowed(): Boolean = true
 }
 
 interface SoundPreviewPlayer {
