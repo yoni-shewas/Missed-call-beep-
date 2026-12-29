@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">PingBack</string>
+    <string name="notification_listener_label">PingBack notification reminders</string>
+</resources>
